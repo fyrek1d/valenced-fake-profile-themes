@@ -1,4 +1,4 @@
-import { lookupModule } from '@valenced/modules/finders'
+import { lookupModule, waitForModules } from '@valenced/modules/finders'
 import {
 	createFilterGenerator,
 	FilterScopes,
@@ -26,14 +26,17 @@ export interface DisplayProfile {
 export interface DisplayProfileModule {
 	ctor: new (...args: never[]) => DisplayProfile
 	id: number
-	how: 'prototype' | 'name'
+	how: 'prototype' | 'name' | 'watched'
+}
+
+function constructorOf(value: unknown): unknown {
+	return value && typeof value === 'object' && 'default' in value
+		? (value as { default: unknown }).default
+		: value
 }
 
 function prototypeOf(value: unknown): Record<string, unknown> | undefined {
-	const candidate =
-		value && typeof value === 'object' && 'default' in value
-			? (value as { default: unknown }).default
-			: value
+	const candidate = constructorOf(value)
 	return candidate && typeof candidate === 'function'
 		? (candidate as { prototype?: Record<string, unknown> }).prototype
 		: undefined
@@ -58,15 +61,20 @@ export const withDisplayProfilePrototype = createFilterGenerator<[]>(
 	FilterScopes.Initialized,
 )
 
-function isDisplayProfileCtor(
+function displayProfileCtor(
 	candidate: unknown,
-): candidate is DisplayProfileModule['ctor'] {
-	if (typeof candidate !== 'function') return false
-	const prototype = (candidate as DisplayProfileModule['ctor']).prototype
-	return (
-		typeof prototype?.getPreviewThemeColors === 'function' &&
-		typeof prototype.getBannerURL === 'function'
+): DisplayProfileModule['ctor'] | null {
+	const ctor = constructorOf(candidate)
+	if (typeof ctor !== 'function') return null
+
+	const prototype = (ctor as { prototype?: Record<string, unknown> }).prototype
+	if (
+		typeof prototype?.getPreviewThemeColors !== 'function' ||
+		typeof prototype.getBannerURL !== 'function'
 	)
+		return null
+
+	return ctor as DisplayProfileModule['ctor']
 }
 
 /**
@@ -79,9 +87,10 @@ export function findDisplayProfile(): DisplayProfileModule | null {
 		{ cached: false },
 	)
 
-	if (isDisplayProfileCtor(byPrototype))
+	const prototypeCtor = displayProfileCtor(byPrototype)
+	if (prototypeCtor)
 		return {
-			ctor: byPrototype,
+			ctor: prototypeCtor,
 			id: prototypeId!,
 			how: 'prototype',
 		}
@@ -90,14 +99,49 @@ export function findDisplayProfile(): DisplayProfileModule | null {
 		cached: false,
 	})
 
-	if (isDisplayProfileCtor(byName))
+	const nameCtor = displayProfileCtor(byName)
+	if (nameCtor)
 		return {
-			ctor: byName,
+			ctor: nameCtor,
 			id: nameId!,
 			how: 'name',
 		}
 
 	return null
+}
+
+/**
+ * Finds DisplayProfile now, or waits until Discord initialises it. The start
+ * lifecycle runs before some Discord modules load, so the class is often only
+ * available once the profile screen is first opened.
+ */
+export function watchDisplayProfile(
+	onFound: (found: DisplayProfileModule) => void,
+): () => void {
+	const found = findDisplayProfile()
+	if (found) {
+		onFound(found)
+		return () => {}
+	}
+
+	let stopped = false
+	let unsubscribe = () => {}
+	const filter = withDisplayProfilePrototype().or(withName('DisplayProfile'))
+
+	unsubscribe = waitForModules(filter, (exports, id) => {
+		if (stopped) return
+		const ctor = displayProfileCtor(exports)
+		if (!ctor) return
+
+		stopped = true
+		unsubscribe()
+		onFound({ ctor, id, how: 'watched' })
+	})
+
+	return () => {
+		stopped = true
+		unsubscribe()
+	}
 }
 
 /** Reads the raw bio from either the record or its backing profile. */

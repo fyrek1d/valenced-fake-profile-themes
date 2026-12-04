@@ -5,11 +5,12 @@ import {
 	findDisplayProfile,
 	profileBio,
 	profileThemeColors,
+	watchDisplayProfile,
 } from './lib/profile'
 import { DefaultSettings } from './lib/settings'
 import SettingsComponent from './settings'
 import type { ThemeColors } from './lib/codec'
-import type { DisplayProfile } from './lib/profile'
+import type { DisplayProfile, DisplayProfileModule } from './lib/profile'
 import type { Settings } from './lib/settings'
 
 const decoded = new Map<string, { bio: string; colors: ThemeColors | null }>()
@@ -56,102 +57,102 @@ export default plugin<{ jsonStorage: Settings }>({
 		default: DefaultSettings,
 	},
 
-	start({ cleanup, jsonStorage, logger, plugin }) {
-		const found = findDisplayProfile()
+	start({ cleanup, jsonStorage, logger }) {
+		const applyPatches = (found: DisplayProfileModule) => {
+			const prototype = found.ctor.prototype
+			const nitroFirst = () =>
+				jsonStorage.cache?.nitroFirst ?? DefaultSettings.nitroFirst
 
-		if (!found) {
-			logger.warn(
-				`Fake Profile Themes: could not find DisplayProfile. ` +
-					`Tried filter "${DISPLAY_PROFILE_FILTER_KEY}" and ` +
-					`withName("DisplayProfile"). No patches applied.`,
-			)
-			plugin.reportError(
-				'DisplayProfile was not found; see Debug Logs for the exact filter that was tried.',
-			)
-			return
-		}
+			const patches: Array<() => unknown> = [
+				instead(
+					prototype,
+					'getPreviewThemeColors',
+					function (this: DisplayProfile, args, original) {
+						const result = Reflect.apply(original, this, args) as
+							| number[]
+							| null
+							| undefined
 
-		const prototype = found.ctor.prototype
-		const nitroFirst = () =>
-			jsonStorage.cache?.nitroFirst ?? DefaultSettings.nitroFirst
+						// A pending edit is a preview of unsaved colours; leave it.
+						if (args[0] != null) return result
 
-		const patches: Array<() => unknown> = [
-			instead(
+						const colors = colorsFor(this)
+						if (!colors) return result
+
+						const real = profileThemeColors(this)
+						if (nitroFirst() && (real?.[0] != null || real?.[1] != null))
+							return result
+
+						return [...colors]
+					},
+				),
+
+				instead(
+					prototype,
+					'hasThemeColors',
+					function (this: DisplayProfile, args, original) {
+						return (
+							Boolean(Reflect.apply(original, this, args)) ||
+							Boolean(colorsFor(this))
+						)
+					},
+				),
+
+				after(prototype, 'getPreviewBio', result => stripPreviewBio(result)),
+			]
+
+			const primaryGetter = wrapGetter(
 				prototype,
-				'getPreviewThemeColors',
-				function (this: DisplayProfile, args, original) {
-					const result = Reflect.apply(original, this, args) as
-						| number[]
-						| null
-						| undefined
-
-					// A pending edit is a preview of unsaved colours; leave it.
-					if (args[0] != null) return result
-
+				'primaryColor',
+				function (original) {
 					const colors = colorsFor(this)
-					if (!colors) return result
+					if (!colors) return original()
 
 					const real = profileThemeColors(this)
 					if (nitroFirst() && (real?.[0] != null || real?.[1] != null))
-						return result
+						return original()
 
-					return [...colors]
+					return colors[0]
 				},
-			),
+			)
+			if (primaryGetter) patches.push(primaryGetter)
 
-			instead(
+			const customizationGetter = wrapGetter(
 				prototype,
-				'hasThemeColors',
-				function (this: DisplayProfile, args, original) {
-					return (
-						Boolean(Reflect.apply(original, this, args)) ||
-						Boolean(colorsFor(this))
-					)
+				'canUsePremiumProfileCustomization',
+				function (original) {
+					return colorsFor(this) ? true : original()
 				},
-			),
+			)
+			if (customizationGetter) patches.push(customizationGetter)
 
-			after(prototype, 'getPreviewBio', result => stripPreviewBio(result)),
-		]
+			const editThemesGetter = wrapGetter(
+				prototype,
+				'canEditThemes',
+				function (original) {
+					return colorsFor(this) ? true : original()
+				},
+			)
+			if (editThemesGetter) patches.push(editThemesGetter)
 
-		const primaryGetter = wrapGetter(
-			prototype,
-			'primaryColor',
-			function (original) {
-				const colors = colorsFor(this)
-				if (!colors) return original()
+			cleanup(...(patches as Array<() => void>))
 
-				const real = profileThemeColors(this)
-				if (nitroFirst() && (real?.[0] != null || real?.[1] != null))
-					return original()
+			logger.log(
+				`Fake Profile Themes: patched DisplayProfile (module ${found.id}, matched by ${found.how}).`,
+			)
+		}
 
-				return colors[0]
-			},
-		)
-		if (primaryGetter) patches.push(primaryGetter)
-
-		const customizationGetter = wrapGetter(
-			prototype,
-			'canUsePremiumProfileCustomization',
-			function (original) {
-				return colorsFor(this) ? true : original()
-			},
-		)
-		if (customizationGetter) patches.push(customizationGetter)
-
-		const editThemesGetter = wrapGetter(
-			prototype,
-			'canEditThemes',
-			function (original) {
-				return colorsFor(this) ? true : original()
-			},
-		)
-		if (editThemesGetter) patches.push(editThemesGetter)
-
-		cleanup(...(patches as Array<() => void>))
+		const found = findDisplayProfile()
+		if (found) {
+			applyPatches(found)
+			return
+		}
 
 		logger.log(
-			`Fake Profile Themes: patched DisplayProfile (module ${found.id}, matched by ${found.how}).`,
+			`Fake Profile Themes: DisplayProfile is not loaded yet; waiting for ` +
+				`filter "${DISPLAY_PROFILE_FILTER_KEY}" or withName("DisplayProfile").`,
 		)
+		cleanup(watchDisplayProfile(applyPatches))
 	},
 
 	stop() {
