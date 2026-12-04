@@ -5,13 +5,13 @@
 	"description": "Decode 3y3-encoded colours from a bio and use them as the profile theme. Includes a Vencord/YABDP4Nitro-compatible code generator.",
 	"author": "fyrek1d",
 	"icon": "PaintPaletteIcon",
-	"version": "1.0.1",
+	"version": "1.0.2",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1.0.0 <2"
 		},
 		"discord": {
-			"version": ">=355.0"
+			"version": "*"
 		}
 	},
 	"dist": {

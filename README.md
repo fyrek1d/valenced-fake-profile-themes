@@ -5,7 +5,7 @@ A JS-only [Valenced](https://valenced.app) plugin that reads Vencord/YABDP4Nitro
 
 - Plugin ID: `fyrek1d.fake-profile-themes`
 - Requires `valenced.api >=1.0.0 <2`
-- Requires Discord `>=355.0`
+- Works with any Discord version your Valenced release supports
 - Repository: <https://github.com/fyrek1d/valenced-fake-profile-themes>
 - Plugin repository URL: <https://fyrek1d.github.io/valenced-fake-profile-themes>
 
@@ -19,7 +19,7 @@ In Valenced: **Settings > Valenced > Plugins** → settings gear → add
 
 ### Sideload
 
-1. Download `fyrek1d.fake-profile-themes@1.0.1.zip` from
+1. Download `fyrek1d.fake-profile-themes@1.0.2.zip` from
    [`pool/`](https://github.com/fyrek1d/valenced-fake-profile-themes/tree/gh-pages/pool).
 2. Open **Settings > Valenced > Plugins**.
 3. Settings gear → **Advanced → Install from file**, and pick the ZIP.
