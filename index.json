@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "name": "Fake Profile Themes",
+  "description": "3y3 bio colours as a profile theme for Valenced on Discord mobile.",
+  "plugins": {
+    "fyrek1d.fake-profile-themes": {
+      "name": "Fake Profile Themes",
+      "description": "Decode 3y3-encoded colours from a bio and use them as the profile theme. Includes a Vencord/YABDP4Nitro-compatible code generator.",
+      "author": "fyrek1d",
+      "icon": "PaintPaletteIcon",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://fyrek1d.github.io/valenced-fake-profile-themes/pool/fyrek1d.fake-profile-themes@1.0.0.zip",
+          "sha256": "83c6f74161005b7ca3be10dd3a20b415aadf5244b48443eca715bfba996d6cb7",
+          "size": 3289,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1.0.0 <2"
+            },
+            "discord": {
+              "version": ">=355.0"
+            }
+          }
+        }
+      }
+    }
+  }
+}
