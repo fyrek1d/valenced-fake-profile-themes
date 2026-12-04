@@ -9,7 +9,7 @@
       "author": "fyrek1d",
       "icon": "PaintPaletteIcon",
       "channels": {
-        "latest": "1.0.1"
+        "latest": "1.0.2"
       },
       "versions": {
         "1.0.0": {
@@ -35,6 +35,19 @@
             },
             "discord": {
               "version": ">=355.0"
+            }
+          }
+        },
+        "1.0.2": {
+          "url": "https://fyrek1d.github.io/valenced-fake-profile-themes/pool/fyrek1d.fake-profile-themes@1.0.2.zip",
+          "sha256": "80e99680fd0a2ad10763613ea3972b71fbb31c090399f6ff4306aa62212f9579",
+          "size": 3331,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1.0.0 <2"
+            },
+            "discord": {
+              "version": "*"
             }
           }
         }
